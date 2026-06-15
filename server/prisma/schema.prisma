@@ -1,0 +1,172 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id               String           @id @default(uuid())
+  email            String           @unique
+  passwordHash     String
+  name             String
+  role             String           @default("CLIENT") // SUPER_ADMIN, ADMIN, MANAGER, DESIGNER, DEVELOPER, etc.
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  clientProfile    ClientProfile?
+  employeeProfile  EmployeeProfile?
+  auditLogs        AuditLog[]
+  messagesSent     Message[]        @relation("SentMessages")
+}
+
+model ClientProfile {
+  id          String    @id @default(uuid())
+  userId      String    @unique
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company     String?
+  phone       String?
+  address     String?
+  projects    Project[]
+  invoices    Invoice[]
+  leads       Lead[]
+}
+
+model EmployeeProfile {
+  id         String   @id @default(uuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department String
+  salary     Decimal?
+  attendance Attendance[]
+  leaves     Leave[]
+  tasks      Task[]   @relation("EmployeeTasks")
+}
+
+model Project {
+  id          String        @id @default(uuid())
+  title       String
+  description String?
+  status      String        @default("INQUIRY") // INQUIRY, QUOTATION, APPROVED, DESIGN, DEVELOPMENT, REVISION, TESTING, COMPLETED, DELIVERED
+  clientId    String
+  client      ClientProfile @relation(fields: [clientId], references: [id])
+  startDate   DateTime?
+  endDate     DateTime?
+  budget      Decimal?
+  tasks       Task[]
+  assets      Asset[]
+  invoices    Invoice[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model Task {
+  id          String          @id @default(uuid())
+  projectId   String
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  status      String          @default("TODO") // TODO, IN_PROGRESS, REVIEW, DONE
+  assignedTo  String?
+  employee    EmployeeProfile? @relation("EmployeeTasks", fields: [assignedTo], references: [id])
+  dueDate     DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model Invoice {
+  id          String        @id @default(uuid())
+  projectId   String
+  project     Project       @relation(fields: [projectId], references: [id])
+  clientId    String
+  client      ClientProfile @relation(fields: [clientId], references: [id])
+  amount      Decimal
+  status      String        // PENDING, PAID, CANCELLED
+  dueDate     DateTime
+  issuedAt    DateTime      @default(now())
+}
+
+model Lead {
+  id          String        @id @default(uuid())
+  name        String
+  email       String
+  phone       String?
+  source      String        // WEBSITE, FACEBOOK, INSTAGRAM, WHATSAPP, REFERRAL, DIRECT_CALL
+  status      String        // NEW, CONTACTED, PROPOSAL, CLOSED_WON, CLOSED_LOST
+  clientId    String?
+  client      ClientProfile? @relation(fields: [clientId], references: [id])
+  notes       String?
+  createdAt   DateTime      @default(now())
+}
+
+model BlogPost {
+  id          String    @id @default(uuid())
+  title       String
+  slug        String    @unique
+  content     String
+  coverImage  String?
+  category    String
+  published   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model PortfolioItem {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  category    String   // GRAPHIC_DESIGN, BRANDING, UI_UX, WEB_DEV, MOBILE_DEV, VIDEO, etc.
+  imageUrl    String
+  videoUrl    String?
+  caseStudy   String?  // JSON string
+  createdAt   DateTime @default(now())
+}
+
+model Asset {
+  id          String   @id @default(uuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id])
+  name        String
+  fileUrl     String
+  fileType    String
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+}
+
+model Attendance {
+  id         String          @id @default(uuid())
+  employeeId String
+  employee   EmployeeProfile @relation(fields: [employeeId], references: [id])
+  date       DateTime        @default(now())
+  status     String          // PRESENT, ABSENT, LATE, LEAVE
+}
+
+model Leave {
+  id         String          @id @default(uuid())
+  employeeId String
+  employee   EmployeeProfile @relation(fields: [employeeId], references: [id])
+  startDate  DateTime
+  endDate    DateTime
+  status     String          // PENDING, APPROVED, REJECTED
+  reason     String?
+}
+
+model Message {
+  id         String   @id @default(uuid())
+  senderId   String
+  sender     User     @relation("SentMessages", fields: [senderId], references: [id])
+  room       String   // e.g., "project_{projectId}"
+  content    String
+  createdAt  DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  details   String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+}
